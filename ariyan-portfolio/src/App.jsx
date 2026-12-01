@@ -11,6 +11,7 @@ import Manifesto from './components/Manifesto';
 import Work from './components/Work';
 import Log from './components/Log';
 import Contact from './components/Contact';
+import Orb from './components/Orb';
 
 export default function App() {
   const [ready, setReady] = useState(false);
@@ -58,6 +59,7 @@ export default function App() {
       <div className="grain" aria-hidden="true" />
       <Nav onPalette={() => setPalette(true)} />
       <Ruler />
+      <Orb ready={ready} />
       <Palette open={palette} onClose={() => setPalette(false)} onOpenProject={openFromPalette} />
 
       <main>
