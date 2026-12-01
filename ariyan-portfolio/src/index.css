@@ -56,6 +56,9 @@ kbd { font-size: 0.84rem; padding: 0.15rem 0.4rem; border: 1px solid currentColo
 .ch { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.08em 0 0.02em; margin: -0.08em 0 -0.02em; }
 .ch__in { display: inline-block; will-change: transform; }
 
+/* the escaped specimen: floats over the content, under the nav and ruler */
+.comp { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; will-change: transform; }
+
 /* film grain */
 .grain {
   position: fixed; inset: 0; z-index: 150; pointer-events: none; opacity: 0.05;
@@ -214,6 +217,7 @@ html.menu-open .nav__menu span:last-child { transform: translateY(-0.25rem) rota
 .sym__cage i + i { inset: 9%; border-style: solid; border-color: rgba(255, 77, 31, 0.45); animation-duration: 14s; animation-direction: reverse; }
 .sym__cage b { position: absolute; left: 50%; top: -1.6rem; transform: translateX(-50%); font: 400 0.75rem var(--mono); text-transform: uppercase; letter-spacing: 0.14em; color: var(--sig); white-space: nowrap; }
 @keyframes symSpin { to { transform: rotate(360deg); } }
+.sym.is-breach .sym__cage i { border-color: var(--sig); animation-duration: 3s; }
 
 /* the sonic meter, only while the rings hit */
 .sym__meter { position: absolute; right: var(--pad); bottom: clamp(2rem, 9vh, 6rem); display: flex; align-items: flex-end; gap: 5px; height: 3rem; opacity: 0; transition: opacity 0.5s; }

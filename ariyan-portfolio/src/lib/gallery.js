@@ -78,6 +78,7 @@ uniform vec2 uRes;
 uniform float uTime;
 uniform float uBump;
 uniform vec3 uRim;
+uniform float uGoo;   // 0 until the escaped specimen bursts in here
 ${NOISE}
 ${GOO}
 float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
@@ -108,7 +109,7 @@ void main() {
 
   // ── goo ──
   vec2 B = vec2(asp * 0.5 + 0.04, -0.56);
-  float gooR = 0.5 + 0.4 * push - hit * 0.22;
+  float gooR = mix(-0.7, 0.5 + 0.4 * push - hit * 0.22, uGoo);
   vec4 g = vec4(0.0);
   if (length(p - B) < gooR + 0.62) {   // the goo can't reach further than this: skip the noise elsewhere
     vec2 w = p + vec2(snoise(vec3(p * 1.4, t * 0.12)), snoise(vec3(p * 1.4 + 5.2, t * 0.12))) * 0.06;
@@ -164,13 +165,17 @@ export function createGallery(canvas, items, { onActive, onHover, onOpen, mobile
     transparent: true,
     depthTest: false,
     depthWrite: false,
-    uniforms: { uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uBump: { value: 1 }, uRim: { value: hex('#ff4d1f') } },
+    uniforms: { uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uBump: { value: 1 }, uRim: { value: hex('#ff4d1f') }, uGoo: { value: 0 } },
   });
   const fightQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), fightMat);
   fightQuad.frustumCulled = false;
   const fightScene = new THREE.Scene();
   fightScene.add(fightQuad);
   const fightCam = new THREE.Camera();
+  // the escaped specimen bursts in here and its goo joins the fight (see Companion)
+  let gooT = window.__symbiote ? 1 : 0;
+  const onGoo = (e) => { gooT = e.detail ? 1 : gooT; };
+  window.addEventListener('symbiote:goo', onGoo);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 160);
   const N = items.length;
 
@@ -363,6 +368,7 @@ export function createGallery(canvas, items, { onActive, onHover, onOpen, mobile
     dust.material.size = 1.7 + Math.min(1, Math.abs(st.vel)) * 1.2;
     renderer.clear();
     fightMat.uniforms.uTime.value = t;
+    fightMat.uniforms.uGoo.value += (gooT - fightMat.uniforms.uGoo.value) * k(1.4);
     renderer.render(fightScene, fightCam);
     renderer.render(scene, camera);
     st.raf = requestAnimationFrame(frame);
@@ -385,6 +391,7 @@ export function createGallery(canvas, items, { onActive, onHover, onOpen, mobile
       });
       dustGeo.dispose(); dust.material.dispose();
       fightQuad.geometry.dispose(); fightMat.dispose();
+      window.removeEventListener('symbiote:goo', onGoo);
       renderer.dispose();
     },
   };

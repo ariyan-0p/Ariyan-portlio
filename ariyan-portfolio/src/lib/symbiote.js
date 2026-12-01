@@ -15,6 +15,7 @@ uniform float uTime;
 uniform float uAmp;
 uniform float uSpike;
 uniform float uPain;
+uniform float uBurst;
 varying vec3 vN;
 varying vec3 vV;
 ${NOISE}
@@ -31,7 +32,9 @@ vec2 field(vec3 n) {
 }
 vec3 shape(vec3 n) {
   vec2 f = field(n);
-  vec3 p = n * (1.0 + f.x + f.y);
+  // burst: the body blows outward and every strand shoots out
+  float bb = uBurst;
+  vec3 p = n * (1.0 + f.x * (1.0 + 2.5 * bb) + f.y * (1.0 + 3.0 * bb) + bb * (0.5 + 0.5 * snoise(n * 3.0 + 4.0)));
   float sw = 1.0 + uPain * 5.0;   // in pain the strands thrash
   vec3 sway = vec3(sin(uTime * 1.3 * sw + n.y * 5.0), sin(uTime * 1.1 * sw + n.z * 5.0 + 1.7), sin(uTime * 1.2 * sw + n.x * 5.0 + 3.1));
   return p + sway * f.y * f.y * 0.35;
@@ -81,7 +84,7 @@ export function makeBlob(mobile) {
     fragmentShader: BLOB_FRAG,
     transparent: true,
     uniforms: {
-      uTime: { value: 0 }, uAmp: { value: 0.22 }, uSpike: { value: 0.55 }, uPain: { value: 0 },
+      uTime: { value: 0 }, uAmp: { value: 0.22 }, uSpike: { value: 0.55 }, uPain: { value: 0 }, uBurst: { value: 0 },
       uAlpha: { value: 1 }, uRim: { value: new THREE.Color('#ff4d1f') },
     },
   });
@@ -194,7 +197,7 @@ export function createSymbiote(canvas, { mobile = false, onPhase } = {}) {
   const S = {
     w: 1, h: 1, H: 1, hole: new THREE.Vector2(), R: 0.16,
     pT: 0, p: 0, time: 0, pain: 0, painT: 0, hover: false, poke: 9, phase: -1,
-    visible: true, dead: false, raf: 0, last: 0,
+    visible: true, dead: false, raf: 0, last: 0, released: 0, relT: 0,
   };
 
   const resize = () => {
@@ -224,7 +227,7 @@ export function createSymbiote(canvas, { mobile = false, onPhase } = {}) {
     const r = canvas.getBoundingClientRect();
     return new THREE.Vector2(((e.clientX - r.left) / r.width - 0.5) * (r.width / r.height), 0.5 - (e.clientY - r.top) / r.height);
   };
-  const onBlob = (pt) => S.p > 0.86 && pt.distanceTo(S.hole) < S.R * 1.7;
+  const onBlob = (pt) => S.p > 0.86 && S.relT === 0 && pt.distanceTo(S.hole) < S.R * 1.7;
   const onMove = (e) => { if (e.pointerType === 'mouse') S.hover = onBlob(toP(e)); };
   const onLeave = () => { S.hover = false; };
   const onDown = (e) => {
@@ -285,11 +288,12 @@ export function createSymbiote(canvas, { mobile = false, onPhase } = {}) {
     renderer.clear();
     if (fade < 1 || S.poke < 2 || ring > 0) renderer.render(flatScene, flatCam);
 
-    if (blobIn > 0.001) {
+    S.released += (S.relT - S.released) * (1 - Math.exp(-dt * 14));
+    if (blobIn * (1 - S.released) > 0.001) {
       const bu = blobMat.uniforms;
       bu.uTime.value = S.time;
       bu.uPain.value = S.pain;
-      bu.uAlpha.value = blobIn;
+      bu.uAlpha.value = blobIn * (1 - S.released);
       // it bursts out of the last drop with its strands whipping, then settles
       bu.uSpike.value = 0.55 + (1 - blobIn) * 1.2;
       bu.uAmp.value = 0.22 + (1 - blobIn) * 0.35;
@@ -309,6 +313,14 @@ export function createSymbiote(canvas, { mobile = false, onPhase } = {}) {
   return {
     setProgress(v) { S.pT = v; },
     setShakeTarget(el) { shakeEl = el; },
+    // it escapes: hide the caged one (the companion takes over from the same spot)
+    setReleased(on) { S.relT = on ? 1 : 0; if (on) S.released = 1; },
+    // where the caged specimen is on screen, in px
+    cage() {
+      const r = canvas.getBoundingClientRect();
+      const asp = r.width / r.height;
+      return { x: r.left + (S.hole.x / asp + 0.5) * r.width, y: r.top + (0.5 - S.hole.y) * r.height, r: S.R * r.height };
+    },
     destroy() {
       S.dead = true;
       cancelAnimationFrame(S.raf);

@@ -12,6 +12,7 @@ import Work from './components/Work';
 import Log from './components/Log';
 import Contact from './components/Contact';
 import Symbiote from './components/Symbiote';
+import Companion from './components/Companion';
 
 export default function App() {
   const [ready, setReady] = useState(false);
@@ -59,6 +60,7 @@ export default function App() {
       <div className="grain" aria-hidden="true" />
       <Nav onPalette={() => setPalette(true)} />
       <Ruler />
+      <Companion />
       <Palette open={palette} onClose={() => setPalette(false)} onOpenProject={openFromPalette} />
 
       <main>
