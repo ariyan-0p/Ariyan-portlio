@@ -134,11 +134,11 @@ const KEYS = ['x', 'y', 's', 'amp', 'freq', 'twist', 'spike', 'glow'];
 export function createOrb(canvas, { mobile = false, still = false } = {}) {
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !mobile, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   } catch {
     return null;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1 : 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); // the canvas is small, so it can be sharp
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
@@ -155,7 +155,7 @@ export function createOrb(canvas, { mobile = false, still = false } = {}) {
     },
   });
   // shared vertices: each point is shaded once instead of once per triangle that touches it
-  const geo = mergeVertices(new THREE.IcosahedronGeometry(1, mobile ? 20 : 48).deleteAttribute('normal').deleteAttribute('uv'));
+  const geo = mergeVertices(new THREE.IcosahedronGeometry(1, mobile ? 28 : 48).deleteAttribute('normal').deleteAttribute('uv'));
   const blob = new THREE.Mesh(geo, mat);
   scene.add(blob);
 
