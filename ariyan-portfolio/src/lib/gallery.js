@@ -81,7 +81,7 @@ export function createGallery(canvas, items, { onActive, onHover, onOpen, mobile
   }
   const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.75);
   renderer.setPixelRatio(dpr);
-  renderer.setClearColor(0x0b0c0e, 1);
+  renderer.setClearColor(0x0c0c0b, 1);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 160);
@@ -101,13 +101,13 @@ export function createGallery(canvas, items, { onActive, onHover, onOpen, mobile
       uniforms: {
         uTex: { value: tex }, uVel: { value: 0 }, uTime: { value: 0 }, uHover: { value: 0 }, uOpacity: { value: 1 },
         uMouse: { value: new THREE.Vector2(0.5, 0.5) }, uAccent: { value: hex(it.accent) },
-        uInk: { value: hex('#0b0c0e') }, uBone: { value: hex('#e8eaed') },
+        uInk: { value: hex('#0c0c0b') }, uBone: { value: hex('#ece8e0') },
       },
     });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H, 28, 18), mat);
     const frame = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.PlaneGeometry(W + 0.3, H + 0.3)),
-      new THREE.LineBasicMaterial({ color: 0xe8eaed, transparent: true, opacity: 0.5 }),
+      new THREE.LineBasicMaterial({ color: 0xece8e0, transparent: true, opacity: 0.5 }),
     );
     const group = new THREE.Group();
     group.add(mesh, frame);
@@ -129,7 +129,7 @@ export function createGallery(canvas, items, { onActive, onHover, onOpen, mobile
   }
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xc6ff3d, size: 1.8, transparent: true, opacity: 0.8, depthWrite: false, sizeAttenuation: false }));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xff4d1f, size: 1.8, transparent: true, opacity: 0.8, depthWrite: false, sizeAttenuation: false }));
   scene.add(dust);
 
   // ── state ──

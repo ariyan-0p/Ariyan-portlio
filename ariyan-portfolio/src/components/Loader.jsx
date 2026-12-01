@@ -135,7 +135,7 @@ export default function Loader({ onWarm, cloudReady, onReveal, onDone }) {
           return;
         }
         if (/[?&]slow=1/.test(window.location.search)) gsap.globalTimeline.timeScale(0.12); // debugging aid: watch the break in slow motion
-        const BG = '#07080a';
+        const BG = '#070908';
         const cols = vw < 700 ? 3 : 7;
         const rows = vw < 700 ? 5 : 4;
         // jittered grid of points (the border stays straight so the shards tile the whole screen)

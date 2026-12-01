@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-// A liquid-chrome blob that floats over the whole site. It is one sphere pushed around by noise in the
-// vertex shader; each section asks for a different shape (calm, twisted, spiky, blobby) and place on screen,
-// and the blob eases between them. The chrome look is a hand-made studio environment (softboxes + a lime
-// kicker light) reflected off the surface, so there is no texture to load.
+// A black symbiote (think Venom) that floats over the site from the second section on. It is one sphere
+// pushed around by noise in the vertex shader: slow oily goo plus tendrils that reach out and pull back.
+// Each section asks for a different mood and place on screen and the goo eases between them. The wet-black
+// look is a hand-made studio environment (sharp softboxes + a faint orange-red under-light) reflected off a
+// near-black surface, so there is no texture to load.
 
 const NOISE = /* glsl */ `
 vec4 permute(vec4 x) { return mod(((x * 34.0) + 1.0) * x, 289.0); }
@@ -58,11 +59,14 @@ uniform float uSpike;
 varying vec3 vN;
 varying vec3 vV;
 ${NOISE}
-float field(vec3 n) {
+// x: the slow oily body, y: the tendrils (only the peaks of a low-frequency noise, so a few long strands)
+vec2 field(vec3 n) {
   float a = snoise(n * uFreq + vec3(0.0, uTime * 0.22, uTime * 0.13));
   float b = snoise(n * uFreq * 2.1 - vec3(uTime * 0.18)) * 0.18;
-  float s = pow(abs(snoise(n * 3.4 + vec3(uTime * 0.09))), 3.0) * uSpike;
-  return (a + b) * uAmp + s;
+  float tn = snoise(n * 1.7 + vec3(uTime * 0.09, -uTime * 0.06, uTime * 0.04));
+  float reach = 0.65 + 0.35 * sin(uTime * 0.9 + tn * 4.0);
+  float t = pow(max(tn - 0.18, 0.0) / 0.82, 2.6) * uSpike * 1.9 * reach;
+  return vec2((a + b) * uAmp, t);
 }
 vec3 twist(vec3 p) {
   float a = p.y * uTwist;
@@ -70,7 +74,14 @@ vec3 twist(vec3 p) {
   float s = sin(a);
   return vec3(c * p.x - s * p.z, p.y, s * p.x + c * p.z);
 }
-vec3 shape(vec3 n) { return twist(n * (1.0 + field(n))); }
+vec3 shape(vec3 n) {
+  vec2 f = field(n);
+  vec3 p = n * (1.0 + f.x + f.y);
+  // the strands sway and curl instead of sticking straight out
+  vec3 sway = vec3(sin(uTime * 1.3 + n.y * 5.0), sin(uTime * 1.1 + n.z * 5.0 + 1.7), sin(uTime * 1.2 + n.x * 5.0 + 3.1));
+  p += sway * f.y * f.y * 0.35;
+  return twist(p);
+}
 void main() {
   vec3 n = normalize(position);
   vec3 t = normalize(cross(n, abs(n.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
@@ -88,46 +99,44 @@ void main() {
 
 const FRAG = /* glsl */ `
 precision highp float;
-uniform vec3 uLime;
+uniform vec3 uRim;
 uniform float uAlpha;
 uniform float uGlow;
 varying vec3 vN;
 varying vec3 vV;
-// the studio the chrome reflects (view space, so the lights stay put while the blob turns)
+// the studio the wet black surface reflects (view space, so the lights stay put while it turns)
 vec3 env(vec3 r) {
   float y = r.y;
-  vec3 c = mix(vec3(0.015, 0.017, 0.02), vec3(0.3, 0.32, 0.36), smoothstep(-0.7, 0.7, y));
-  c += vec3(1.0) * exp(-pow((y - 0.6) * 8.0, 2.0)) * 1.5;                                         // long top softbox
-  c += vec3(0.85, 0.9, 1.0) * exp(-pow((r.x + 0.72) * 6.5, 2.0)) * smoothstep(-0.3, 0.5, y) * 0.9;  // left strip light
-  c += uLime * exp(-pow(length(r.xy - vec2(0.72, -0.38)) * 2.3, 2.0)) * 1.9;                        // lime kicker, low right
-  c += vec3(0.5, 0.55, 0.65) * exp(-pow((y + 0.12) * 13.0, 2.0)) * 0.4;                              // horizon line
+  vec3 c = vec3(0.004, 0.004, 0.006) + vec3(0.05, 0.055, 0.07) * smoothstep(-0.2, 0.9, y);
+  c += vec3(1.0) * exp(-pow((y - 0.55) * 12.0, 2.0)) * 1.9;                                          // sharp top softbox
+  c += vec3(0.7, 0.8, 1.0) * exp(-pow((r.x + 0.7) * 9.0, 2.0)) * smoothstep(-0.2, 0.6, y) * 1.1;      // cold strip light
+  c += uRim * exp(-pow(length(r.xy - vec2(0.7, -0.45)) * 2.6, 2.0)) * 0.6;                             // faint red under-light
   return c;
 }
 void main() {
   vec3 n = normalize(vN);
   vec3 v = normalize(vV);
   vec3 col = env(reflect(v, n));
-  float fr = pow(1.0 - max(dot(n, -v), 0.0), 2.6);
-  col += uLime * fr * 0.6 * uGlow;
-  col *= 0.9 + 0.1 * cos(6.2831 * (fr * 0.8 + vec3(0.0, 0.33, 0.67)));   // a faint oil-slick sheen at the edges
-  col = col / (1.0 + col * 0.55);
-  gl_FragColor = vec4(pow(col, vec3(0.92)), uAlpha);
+  float fr = pow(1.0 - max(dot(n, -v), 0.0), 3.0);
+  col += vec3(0.32, 0.38, 0.5) * fr * 0.55 * uGlow;      // cold sheen on the edges, so it reads on dark sections too
+  col = col / (1.0 + col * 0.5);
+  gl_FragColor = vec4(col, uAlpha);
 }`;
 
 // Where and what the blob is in each section. x/y: fraction of the half screen, s: radius as a fraction of
 // the smaller half side.
 export const ORB_STATES = {
-  top: { x: 0.72, y: -0.44, s: 0.3, amp: 0.14, freq: 0.9, twist: 0, spike: 0, glow: 1 },
-  work: { x: 0.8, y: -0.62, s: 0.2, amp: 0.18, freq: 1.1, twist: 0.5, spike: 0, glow: 1.2 },
-  capabilities: { x: 0.8, y: -0.62, s: 0.22, amp: 0.05, freq: 1.0, twist: 0.2, spike: 0.26, glow: 1 },
-  process: { x: 0.74, y: 0.5, s: 0.26, amp: 0.12, freq: 0.8, twist: 1.6, spike: 0, glow: 0.8 },
-  log: { x: -0.2, y: 0.22, s: 0.17, amp: 0.26, freq: 1.2, twist: 0, spike: 0, glow: 1.3 },
-  contact: { x: 0.62, y: 0.58, s: 0.3, amp: 0.16, freq: 1.0, twist: 0.4, spike: 0.05, glow: 0.6 },
+  top: { x: 0.74, y: -0.52, s: 0.24, amp: 0.2, freq: 1.1, twist: 0, spike: 0.5, glow: 1 },
+  work: { x: 0.8, y: -0.62, s: 0.2, amp: 0.2, freq: 1.2, twist: 0.3, spike: 0.45, glow: 1.2 },
+  capabilities: { x: 0.8, y: -0.62, s: 0.22, amp: 0.12, freq: 1.0, twist: 0.1, spike: 0.8, glow: 1 },
+  process: { x: 0.74, y: 0.5, s: 0.25, amp: 0.25, freq: 0.9, twist: 1.2, spike: 0.35, glow: 1 },
+  log: { x: -0.2, y: 0.22, s: 0.17, amp: 0.3, freq: 1.3, twist: 0, spike: 0.5, glow: 1.2 },
+  contact: { x: 0.62, y: 0.58, s: 0.28, amp: 0.2, freq: 1.0, twist: 0.4, spike: 0.6, glow: 0.8 },
 };
 // phones: the columns stack, so a few places move to emptier corners
 const PHONE = {
   log: { ...ORB_STATES.log, x: 0.68, y: -0.72, s: 0.24 },
-  contact: { ...ORB_STATES.contact, x: 0.6, y: 0.7, s: 0.3 },
+  contact: { ...ORB_STATES.contact, x: 0.74, y: 0.56, s: 0.17 },
 };
 const KEYS = ['x', 'y', 's', 'amp', 'freq', 'twist', 'spike', 'glow'];
 
@@ -151,7 +160,7 @@ export function createOrb(canvas, { mobile = false, still = false } = {}) {
     transparent: true,
     uniforms: {
       uTime: { value: 0 }, uAmp: { value: 0.2 }, uFreq: { value: 1.2 }, uTwist: { value: 0 }, uSpike: { value: 0 },
-      uGlow: { value: 1 }, uAlpha: { value: 0 }, uLime: { value: new THREE.Color('#c6ff3d') },
+      uGlow: { value: 1 }, uAlpha: { value: 0 }, uRim: { value: new THREE.Color('#ff4d1f') },
     },
   });
   // shared vertices: each point is shaded once instead of once per triangle that touches it
@@ -175,7 +184,7 @@ export function createOrb(canvas, { mobile = false, still = false } = {}) {
     camera.aspect = vw / vh;
     H = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     W = H * camera.aspect;
-    const rPx = ((maxS * Math.min(W, H) * 0.5) / H) * vh * 1.55; // room for ripples, spikes and the scroll wobble
+    const rPx = ((maxS * Math.min(W, H) * 0.5) / H) * vh * 2.9; // room for ripples, tendrils and the scroll wobble
     box = Math.ceil(rPx * 2 + 16);
     renderer.setSize(box, box, true);
   };
@@ -241,7 +250,11 @@ export function createOrb(canvas, { mobile = false, still = false } = {}) {
 
   return {
     go(name) { if (states[name]) target = states[name]; },
-    show(on) { alphaTo = on ? 1 : 0; },
+    show(on) {
+      // arriving: it grows out of a speck with its tendrils whipping, then settles into the section's shape
+      if (on && alphaTo === 0 && alpha < 0.05) { cur.s = 0.01; cur.amp = 0.6; cur.spike = 1.2; }
+      alphaTo = on ? 1 : 0;
+    },
     kick(v) { vel = v; },
     destroy() {
       cancelAnimationFrame(raf);

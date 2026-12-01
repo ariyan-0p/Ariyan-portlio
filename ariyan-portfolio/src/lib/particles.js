@@ -118,11 +118,11 @@ void main() {
   vec3 col = mix(pickCol(uFrom), pickCol(uTo), e);
   float faceW = (uFrom == 1 ? 1.0 - e : 0.0) + (uTo == 1 ? e : 0.0);
   col = mix(col, aReal, clamp(lens * 1.4, 0.0, 1.0) * faceW);
-  col += vec3(0.6, 1.0, 0.2) * bell * 0.5;
+  col += vec3(1.0, 0.45, 0.15) * bell * 0.5;
   col *= 1.0 + uTension * 0.8 * gx;
-  col += vec3(0.55, 1.0, 0.15) * sing * 0.8;       // the singularity burns lime, not white
-  col += vec3(0.7, 1.0, 0.3) * flare * 1.0;        // each particle flares lime-hot as it locks in
-  col += vec3(0.85, 1.0, 0.6) * boom * 1.0;          // white-hot flash at the instant of the blast
+  col += vec3(1.0, 0.22, 0.14) * sing * 0.8;        // the singularity burns red, not white
+  col += vec3(1.0, 0.32, 0.22) * flare * 1.0;       // each particle flares red-hot as it locks in
+  col += vec3(1.0, 0.5, 0.3) * boom * 1.0;          // white-hot flash at the instant of the blast
   vCol = col;
   vAlpha = (1.0 - uDisperse) * (0.34 + 0.4 * aRand.w) * (1.0 + 0.9 * gx) * (1.0 - 0.88 * sing);
 }`;
@@ -138,9 +138,9 @@ void main() {
   gl_FragColor = vec4(vCol, a * vAlpha);
 }`;
 
-const ORANGE = [0.66, 0.95, 0.2];   // accent: acid lime (name kept for the call sites)
-const RED = [0.78, 1, 0.24];        // the name burns in the accent lime
-const BONE = [0.9, 0.93, 0.97];      // cool white
+const ORANGE = [1, 0.3, 0.12];
+const RED = [1, 0.13, 0.1];
+const BONE = [1, 0.93, 0.86];
 
 // ── target builders ──────────────────────────────────────────────
 
@@ -307,7 +307,7 @@ export async function createHeroParticles(canvas, { photo, mobile, onStage }) {
   }
   const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 2);
   renderer.setPixelRatio(dpr);
-  renderer.setClearColor(0x0b0c0e, 1);
+  renderer.setClearColor(0x0c0c0b, 1);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 120);
