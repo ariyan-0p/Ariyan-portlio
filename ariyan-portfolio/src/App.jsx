@@ -11,7 +11,7 @@ import Manifesto from './components/Manifesto';
 import Work from './components/Work';
 import Log from './components/Log';
 import Contact from './components/Contact';
-import Orb from './components/Orb';
+import Symbiote from './components/Symbiote';
 
 export default function App() {
   const [ready, setReady] = useState(false);
@@ -59,11 +59,11 @@ export default function App() {
       <div className="grain" aria-hidden="true" />
       <Nav onPalette={() => setPalette(true)} />
       <Ruler />
-      <Orb ready={ready} />
       <Palette open={palette} onClose={() => setPalette(false)} onOpenProject={openFromPalette} />
 
       <main>
         <Hero warm={warm} ready={ready} onCloud={onCloud} onPalette={() => setPalette(true)} />
+        <Symbiote />
         <Marquee />
         <Work openSlug={openSlug} setOpenSlug={setOpenSlug} />
         <Manifesto />

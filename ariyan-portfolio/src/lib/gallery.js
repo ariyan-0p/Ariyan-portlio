@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NOISE, GOO } from './glsl';
 
 // Fly-through gallery. Every project is a plane in a long corridor; scroll moves the camera
 // down it. Far planes are dithered posters in the project's accent colour and resolve to the
@@ -68,6 +69,77 @@ void main() {
   gl_FragColor = vec4(col, uOpacity * fade);
 }`;
 
+// Behind the planes: a running fight. White web strands spread from the top-left corner, black symbiote
+// goo reaches in from the bottom-right; every few seconds a strand is fired at the goo and it recoils,
+// and where the goo gets through, the web tears.
+const FIGHT_FRAG = /* glsl */ `
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uBump;
+uniform vec3 uRim;
+${NOISE}
+${GOO}
+float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  float asp = uRes.x / uRes.y;
+  vec2 p = (uv - 0.5) * vec2(asp, 1.0);
+  float t = uTime;
+  float px = 1.0 / uRes.y;
+
+  // the rhythm of the fight: they push each other back and forth, and a strand is fired every 4.5s
+  float cyc = fract(t / 4.5);
+  float hit = cyc > 0.16 ? exp(-(cyc - 0.16) * 6.0) : 0.0;
+  float push = 0.5 + 0.5 * sin(t * 0.37);
+
+  // ── web ──
+  vec2 A = vec2(-asp * 0.5 - 0.04, 0.56);
+  vec2 q = p - A;
+  float r = length(q);
+  float ang = atan(q.y, q.x);
+  float a = ang / 0.11;
+  float sag = 0.014 * sin(fract(a) * 3.14159);
+  float dSpoke = abs(fract(a) - 0.5) * 0.11 * r;
+  float dThread = abs(fract((r + sag) / 0.075) - 0.5) * 0.075;
+  float web = max(1.0 - smoothstep(px * 0.5, px * 1.4, dSpoke), (1.0 - smoothstep(px * 0.4, px * 1.2, dThread)) * 0.75);
+  float webR = 0.7 + 0.45 * (1.0 - push) + hit * 0.12;
+  web *= smoothstep(webR, webR - 0.18, r) * smoothstep(0.02, 0.1, r);
+
+  // ── goo ──
+  vec2 B = vec2(asp * 0.5 + 0.04, -0.56);
+  float gooR = 0.5 + 0.4 * push - hit * 0.22;
+  vec4 g = vec4(0.0);
+  if (length(p - B) < gooR + 0.62) {   // the goo can't reach further than this: skip the noise elsewhere
+    vec2 w = p + vec2(snoise(vec3(p * 1.4, t * 0.12)), snoise(vec3(p * 1.4 + 5.2, t * 0.12))) * 0.06;
+    float d = length(w - B);
+    float ga = atan(w.y - B.y, w.x - B.x);
+    float n1 = fbm(vec3(w * 1.8, t * 0.15));
+    float fing = 1.0 - abs(snoise(vec3(ga * 2.6, d * 1.2 - t * 0.2, t * 0.21)));
+    float c = gooR - d + n1 * 0.14 + pow(fing, 5.0) * 0.32 * smoothstep(0.1, 0.6, d);
+    float h = smoothstep(0.0, 0.18, c) * (0.75 + n1 * 0.3);
+    g = shadeGoo(c, h, uRim, uBump);
+  }
+
+  web *= 1.0 - g.a;   // torn where the goo is
+
+  // the fired strand: shoots out from the web's centre to the goo's edge, then fades
+  vec2 T = B + normalize(A - B) * (gooR + 0.05);
+  float shot = cyc < 0.16 ? cyc / 0.16 : 1.0;
+  float sl = (1.0 - smoothstep(px * 0.6, px * 2.2, seg(p, A, mix(A, T, shot)))) * (1.0 - smoothstep(0.16, 0.5, cyc));
+  // the impact flash where it lands
+  float fl = exp(-pow(length(p - T) / 0.05, 2.0)) * hit;
+
+  vec3 col = g.rgb * g.a * 0.9;
+  float al = g.a * 0.9;
+  float wl = clamp(web * 0.32 + sl * 0.9, 0.0, 1.0);
+  col = col * (1.0 - wl) + vec3(0.93, 0.91, 0.86) * wl;
+  al = max(al, wl);
+  col += uRim * fl * 0.8;
+  al = max(al, fl * 0.8);
+  gl_FragColor = vec4(col / max(al, 1e-4), al);
+}`;
+
 const hex = (h) => new THREE.Color(h);
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -84,6 +156,21 @@ export function createGallery(canvas, items, { onActive, onHover, onOpen, mobile
   renderer.setClearColor(0x0c0c0b, 1);
 
   const scene = new THREE.Scene();
+  renderer.autoClear = false;
+  // the fight in the background: a full-screen pass drawn before the planes
+  const fightMat = new THREE.ShaderMaterial({
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: FIGHT_FRAG,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uBump: { value: 1 }, uRim: { value: hex('#ff4d1f') } },
+  });
+  const fightQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), fightMat);
+  fightQuad.frustumCulled = false;
+  const fightScene = new THREE.Scene();
+  fightScene.add(fightQuad);
+  const fightCam = new THREE.Camera();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 160);
   const N = items.length;
 
@@ -147,6 +234,9 @@ export function createGallery(canvas, items, { onActive, onHover, onOpen, mobile
     if (!w || !h) return;
     st.w = w; st.h = h;
     renderer.setSize(w, h, false);
+    const pr = renderer.getPixelRatio();
+    fightMat.uniforms.uRes.value.set(w * pr, h * pr);
+    fightMat.uniforms.uBump.value = 0.08 * h * pr;
     camera.aspect = w / h;
     // keep the plane comfortably framed on tall (mobile) viewports
     camera.fov = w / h < 1 ? 70 : 50;
@@ -271,6 +361,9 @@ export function createGallery(canvas, items, { onActive, onHover, onOpen, mobile
     });
 
     dust.material.size = 1.7 + Math.min(1, Math.abs(st.vel)) * 1.2;
+    renderer.clear();
+    fightMat.uniforms.uTime.value = t;
+    renderer.render(fightScene, fightCam);
     renderer.render(scene, camera);
     st.raf = requestAnimationFrame(frame);
   }
@@ -291,6 +384,7 @@ export function createGallery(canvas, items, { onActive, onHover, onOpen, mobile
         p.frame.geometry.dispose(); p.frame.material.dispose();
       });
       dustGeo.dispose(); dust.material.dispose();
+      fightQuad.geometry.dispose(); fightMat.dispose();
       renderer.dispose();
     },
   };
