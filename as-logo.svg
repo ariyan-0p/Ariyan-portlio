@@ -14,7 +14,7 @@
     <path 
        d="M100 35 L156.3 67.5 V132.5 L100 165 L43.7 132.5 V67.5 Z"
        fill="none" 
-       stroke="#00ffff" 
+       stroke="#c6ff3d" 
        strokeWidth="8" 
        filter="url(#neon-glow)"
     />
